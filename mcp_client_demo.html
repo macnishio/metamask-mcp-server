@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MetaMask MCP Client Demo</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            background: #fafafa;
+        }
+        .section h3 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        .mcp-function {
+            margin: 15px 0;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background: white;
+        }
+        .mcp-function h4 {
+            margin-top: 0;
+            color: #4CAF50;
+        }
+        button {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+            transition: all 0.3s ease;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .input-group {
+            margin: 10px 0;
+        }
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .input-group input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .result {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .success {
+            background: #d4edda;
+            border-color: #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+        .info {
+            background: #d1ecf1;
+            border-color: #bee5eb;
+            color: #0c5460;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 768px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🦊 MetaMask MCP Client Demo</h1>
+        
+        <div class="status disconnected" id="connectionStatus">
+            MCPサーバーに接続されていません
+        </div>
+        
+        <div class="grid">
+            <!-- 左側: MCP関数群 -->
+            <div>
+                <div class="section">
+                    <h3>🔌 接続管理</h3>
+                    
+                    <div class="mcp-function">
+                        <h4>connect_metamask</h4>
+                        <p>MetaMaskに接続し、アカウント情報を取得</p>
+                        <button onclick="callMCPFunction('connect_metamask', {})">
+                            MetaMaskに接続
+                        </button>
+                        <div class="result" id="connect-result"></div>
+                    </div>
+                    
+                    <div class="mcp-function">
+                        <h4>get_accounts</h4>
+                        <p>接続されたアカウント一覧を取得</p>
+                        <button onclick="callMCPFunction('get_accounts', {})" disabled>
+                            アカウント一覧取得
+                        </button>
+                        <div class="result" id="accounts-result"></div>
+                    </div>
+                </div>
+                
+                <div class="section">
+                    <h3>💰 残高・ネットワーク</h3>
+                    
+                    <div class="mcp-function">
+                        <h4>get_balance</h4>
+                        <p>指定されたアドレスのETH残高を取得</p>
+                        <div class="input-group">
+                            <label>アドレス:</label>
+                            <input type="text" id="balance-address" 
+                                   value="0xa6a6e76b399eb8f5e38a4c50215c221b69e3bc77" 
+                                   placeholder="0x...">
+                        </div>
+                        <button onclick="getBalance()" disabled>
+                            残高取得
+                        </button>
+                        <div class="result" id="balance-result"></div>
+                    </div>
+                    
+                    <div class="mcp-function">
+                        <h4>get_network_info</h4>
+                        <p>現在のネットワーク情報を取得</p>
+                        <button onclick="callMCPFunction('get_network_info', {})" disabled>
+                            ネットワーク情報取得
+                        </button>
+                        <div class="result" id="network-result"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 右側: トランザクション・署名 -->
+            <div>
+                <div class="section">
+                    <h3>📤 トランザクション</h3>
+                    
+                    <div class="mcp-function">
+                        <h4>send_transaction</h4>
+                        <p>ETHを送金するトランザクションを作成</p>
+                        <div class="input-group">
+                            <label>送金先アドレス:</label>
+                            <input type="text" id="tx-to" 
+                                   value="0x7947325cc67d82ff08149d5624b1f303d944d64f" 
+                                   placeholder="0x...">
+                        </div>
+                        <div class="input-group">
+                            <label>送金額 (ETH):</label>
+                            <input type="text" id="tx-value" value="0.001" placeholder="0.001">
+                        </div>
+                        <div class="input-group">
+                            <label>ガス制限:</label>
+                            <input type="text" id="tx-gas" value="21000" placeholder="21000">
+                        </div>
+                        <button onclick="sendTransaction()" disabled>
+                            トランザクション作成
+                        </button>
+                        <div class="result" id="transaction-result"></div>
+                    </div>
+                    
+                    <div class="mcp-function">
+                        <h4>sign_message</h4>
+                        <p>メッセージに署名</p>
+                        <div class="input-group">
+                            <label>メッセージ:</label>
+                            <input type="text" id="sign-message" 
+                                   value="Hello from MCP!" 
+                                   placeholder="署名するメッセージ">
+                        </div>
+                        <button onclick="signMessage()" disabled>
+                            メッセージ署名
+                        </button>
+                        <div class="result" id="sign-result"></div>
+                    </div>
+                </div>
+                
+                <div class="section">
+                    <h3>🌐 ネットワーク管理</h3>
+                    
+                    <div class="mcp-function">
+                        <h4>switch_network</h4>
+                        <p>ネットワークを切り替え</p>
+                        <div class="input-group">
+                            <label>チェーンID:</label>
+                            <select id="chain-id">
+                                <option value="0x4268">Holesky Testnet (0x4268)</option>
+                                <option value="0xaa36a7">Sepolia Testnet (0xaa36a7)</option>
+                                <option value="0x1">Ethereum Mainnet (0x1)</option>
+                            </select>
+                        </div>
+                        <button onclick="switchNetwork()" disabled>
+                            ネットワーク切り替え
+                        </button>
+                        <div class="result" id="switch-result"></div>
+                    </div>
+                    
+                    <div class="mcp-function">
+                        <h4>get_transaction_history</h4>
+                        <p>トランザクション履歴を取得</p>
+                        <div class="input-group">
+                            <label>アドレス:</label>
+                            <input type="text" id="history-address" 
+                                   value="0xa6a6e76b399eb8f5e38a4c50215c221b69e3bc77" 
+                                   placeholder="0x...">
+                        </div>
+                        <div class="input-group">
+                            <label>取得件数:</label>
+                            <input type="number" id="history-limit" value="10" min="1" max="100">
+                        </div>
+                        <button onclick="getTransactionHistory()" disabled>
+                            履歴取得
+                        </button>
+                        <div class="result" id="history-result"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h3>📋 ログ</h3>
+            <button onclick="clearLog()">ログをクリア</button>
+            <div class="result" id="log"></div>
+        </div>
+    </div>
+
+    <script>
+        let isConnected = false;
+        let mcpServer = null;
+        
+        // ログ出力
+        function log(message, type = 'info') {
+            const logElement = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            const logMessage = `[${timestamp}] ${message}\n`;
+            logElement.textContent += logMessage;
+            logElement.scrollTop = logElement.scrollHeight;
+        }
+        
+        // ログクリア
+        function clearLog() {
+            document.getElementById('log').textContent = '';
+        }
+        
+        // 接続状態を更新
+        function updateConnectionStatus(connected) {
+            const statusElement = document.getElementById('connectionStatus');
+            const buttons = document.querySelectorAll('button[disabled]');
+            
+            if (connected) {
+                statusElement.textContent = 'MCPサーバーに接続済み';
+                statusElement.className = 'status connected';
+                buttons.forEach(btn => btn.disabled = false);
+                isConnected = true;
+            } else {
+                statusElement.textContent = 'MCPサーバーに接続されていません';
+                statusElement.className = 'status disconnected';
+                buttons.forEach(btn => btn.disabled = true);
+                isConnected = false;
+            }
+        }
+        
+        // MCP関数を呼び出し
+        async function callMCPFunction(functionName, args) {
+            if (!isConnected) {
+                log('MCPサーバーに接続されていません', 'error');
+                return;
+            }
+            
+            try {
+                log(`MCP関数を呼び出し中: ${functionName}`);
+                
+                // デモ用のレスポンス（実際の実装ではMCPサーバーと通信）
+                const response = await simulateMCPCall(functionName, args);
+                
+                log(`✅ ${functionName} 実行完了`, 'success');
+                return response;
+                
+            } catch (error) {
+                log(`❌ ${functionName} 実行エラー: ${error.message}`, 'error');
+                throw error;
+            }
+        }
+        
+        // MCP呼び出しをシミュレート（デモ用）
+        async function simulateMCPCall(functionName, args) {
+            // 実際の実装では、MCPサーバーとの通信を行う
+            await new Promise(resolve => setTimeout(resolve, 500)); // 遅延をシミュレート
+            
+            const responses = {
+                'connect_metamask': {
+                    status: 'connected',
+                    accounts: ['0xa6a6e76b399eb8f5e38a4c50215c221b69e3bc77'],
+                    network: 'Holesky Testnet',
+                    chain_id: '0x4268'
+                },
+                'get_accounts': {
+                    accounts: ['0xa6a6e76b399eb8f5e38a4c50215c221b69e3bc77'],
+                    count: 1
+                },
+                'get_balance': {
+                    address: args.address || '0xa6a6e76b399eb8f5e38a4c50215c221b69e3bc77',
+                    balance_eth: '0.098957999999853',
+                    balance_wei: '98957999999853000'
+                },
+                'get_network_info': {
+                    network: 'Holesky Testnet',
+                    chain_id: '0x4268',
+                    rpc_url: 'https://ethereum-holesky-rpc.publicnode.com',
+                    block_explorer: 'https://holesky.etherscan.io/'
+                },
+                'send_transaction': {
+                    transaction: {
+                        from: '0xa6a6e76b399eb8f5e38a4c50215c221b69e3bc77',
+                        to: args.to,
+                        value_eth: args.value,
+                        value_wei: String(Math.floor(parseFloat(args.value) * 1e18)),
+                        gas_limit: args.gas_limit || '21000',
+                        status: 'pending_approval'
+                    },
+                    message: 'Transaction created. Please approve in MetaMask.'
+                },
+                'sign_message': {
+                    message: args.message,
+                    signer: '0xa6a6e76b399eb8f5e38a4c50215c221b69e3bc77',
+                    status: 'pending_signature',
+                    message: 'Please sign the message in MetaMask.'
+                },
+                'switch_network': {
+                    chain_id: args.chain_id,
+                    network_name: getNetworkName(args.chain_id),
+                    status: 'switching',
+                    message: `Switching to ${getNetworkName(args.chain_id)}. Please approve in MetaMask.`
+                },
+                'get_transaction_history': {
+                    address: args.address,
+                    transactions: [
+                        {
+                            hash: '0x1234567890abcdef...',
+                            from: args.address,
+                            to: '0x7947325cc67d82ff08149d5624b1f303d944d64f',
+                            value: '0.001',
+                            timestamp: '2025-09-14T17:18:28Z',
+                            status: 'confirmed'
+                        }
+                    ],
+                    count: 1
+                }
+            };
+            
+            return responses[functionName] || { error: 'Unknown function' };
+        }
+        
+        // ネットワーク名を取得
+        function getNetworkName(chainId) {
+            const networks = {
+                '0x1': 'Ethereum Mainnet',
+                '0x4268': 'Holesky Testnet',
+                '0xaa36a7': 'Sepolia Testnet'
+            };
+            return networks[chainId] || `Unknown Network (${chainId})`;
+        }
+        
+        // 結果を表示
+        function displayResult(elementId, result) {
+            const element = document.getElementById(elementId);
+            element.textContent = JSON.stringify(result, null, 2);
+            element.className = 'result success';
+        }
+        
+        // エラーを表示
+        function displayError(elementId, error) {
+            const element = document.getElementById(elementId);
+            element.textContent = `Error: ${error.message}`;
+            element.className = 'result error';
+        }
+        
+        // 各MCP関数の実装
+        async function connectMetaMask() {
+            try {
+                const result = await callMCPFunction('connect_metamask', {});
+                displayResult('connect-result', result);
+                updateConnectionStatus(true);
+            } catch (error) {
+                displayError('connect-result', error);
+            }
+        }
+        
+        async function getAccounts() {
+            try {
+                const result = await callMCPFunction('get_accounts', {});
+                displayResult('accounts-result', result);
+            } catch (error) {
+                displayError('accounts-result', error);
+            }
+        }
+        
+        async function getBalance() {
+            try {
+                const address = document.getElementById('balance-address').value;
+                const result = await callMCPFunction('get_balance', { address });
+                displayResult('balance-result', result);
+            } catch (error) {
+                displayError('balance-result', error);
+            }
+        }
+        
+        async function getNetworkInfo() {
+            try {
+                const result = await callMCPFunction('get_network_info', {});
+                displayResult('network-result', result);
+            } catch (error) {
+                displayError('network-result', error);
+            }
+        }
+        
+        async function sendTransaction() {
+            try {
+                const to = document.getElementById('tx-to').value;
+                const value = document.getElementById('tx-value').value;
+                const gasLimit = document.getElementById('tx-gas').value;
+                
+                const result = await callMCPFunction('send_transaction', { 
+                    to, 
+                    value, 
+                    gas_limit: gasLimit 
+                });
+                displayResult('transaction-result', result);
+            } catch (error) {
+                displayError('transaction-result', error);
+            }
+        }
+        
+        async function signMessage() {
+            try {
+                const message = document.getElementById('sign-message').value;
+                const result = await callMCPFunction('sign_message', { message });
+                displayResult('sign-result', result);
+            } catch (error) {
+                displayError('sign-result', error);
+            }
+        }
+        
+        async function switchNetwork() {
+            try {
+                const chainId = document.getElementById('chain-id').value;
+                const result = await callMCPFunction('switch_network', { chain_id: chainId });
+                displayResult('switch-result', result);
+            } catch (error) {
+                displayError('switch-result', error);
+            }
+        }
+        
+        async function getTransactionHistory() {
+            try {
+                const address = document.getElementById('history-address').value;
+                const limit = parseInt(document.getElementById('history-limit').value);
+                
+                const result = await callMCPFunction('get_transaction_history', { 
+                    address, 
+                    limit 
+                });
+                displayResult('history-result', result);
+            } catch (error) {
+                displayError('history-result', error);
+            }
+        }
+        
+        // ページ読み込み時の初期化
+        window.addEventListener('load', function() {
+            log('MCP Client Demo が読み込まれました');
+            log('MetaMaskに接続してからMCP関数を試してください');
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>本番用MetaMask MCPクライアント</title>
+    <script src="https://cdn.jsdelivr.net/npm/web3@4.0.0/dist/web3.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .config-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+
+        .config-section h3 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #4CAF50;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .card h3 {
+            color: #333;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+
+        .button {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            margin: 5px;
+        }
+
+        .button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+        }
+
+        .button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .button.danger {
+            background: linear-gradient(45deg, #f44336, #d32f2f);
+        }
+
+        .button.warning {
+            background: linear-gradient(45deg, #ff9800, #f57c00);
+        }
+
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.pending {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 5px;
+            padding: 15px;
+            height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            white-space: pre-wrap;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .info-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #4CAF50;
+        }
+
+        .info-item label {
+            font-weight: bold;
+            color: #666;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .info-item value {
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        @media (max-width: 768px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .container {
+                margin: 10px;
+                border-radius: 10px;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 本番用MetaMask MCPクライアント</h1>
+            <p>EC2サーバーと連携してMetaMaskを操作</p>
+        </div>
+
+        <div class="content">
+            <!-- 設定セクション -->
+            <div class="config-section">
+                <h3>⚙️ サーバー設定</h3>
+                <div class="form-group">
+                    <label for="serverUrl">サーバーURL:</label>
+                    <input type="text" id="serverUrl" value="http://localhost:8080" placeholder="http://your-ec2-instance:8080">
+                </div>
+                <div class="form-group">
+                    <label for="clientId">クライアントID:</label>
+                    <input type="text" id="clientId" value="" placeholder="自動生成されます">
+                </div>
+                <button class="button" onclick="connectToServer()">サーバーに接続</button>
+            </div>
+
+            <!-- 接続状態 -->
+            <div id="connectionStatus" class="status disconnected">
+                サーバーに接続していません
+            </div>
+
+            <!-- メイン機能 -->
+            <div class="grid">
+                <!-- MetaMask接続 -->
+                <div class="card">
+                    <h3>🦊 MetaMask接続</h3>
+                    <div id="metamaskStatus" class="status disconnected">
+                        MetaMaskに接続していません
+                    </div>
+                    <button class="button" onclick="connectMetaMask()" id="connectBtn">
+                        MetaMaskに接続
+                    </button>
+                    <button class="button danger" onclick="disconnectMetaMask()" id="disconnectBtn" disabled>
+                        切断
+                    </button>
+                </div>
+
+                <!-- アカウント情報 -->
+                <div class="card">
+                    <h3>👤 アカウント情報</h3>
+                    <div id="accountInfo" class="info-grid">
+                        <div class="info-item">
+                            <label>アドレス:</label>
+                            <value id="accountAddress">-</value>
+                        </div>
+                        <div class="info-item">
+                            <label>残高:</label>
+                            <value id="accountBalance">-</value>
+                        </div>
+                        <div class="info-item">
+                            <label>ネットワーク:</label>
+                            <value id="networkName">-</value>
+                        </div>
+                    </div>
+                    <button class="button" onclick="refreshAccountInfo()">
+                        情報を更新
+                    </button>
+                </div>
+
+                <!-- トランザクション -->
+                <div class="card">
+                    <h3>💸 トランザクション</h3>
+                    <div class="form-group">
+                        <label for="toAddress">送金先アドレス:</label>
+                        <input type="text" id="toAddress" placeholder="0x...">
+                    </div>
+                    <div class="form-group">
+                        <label for="amount">送金額 (ETH):</label>
+                        <input type="number" id="amount" step="0.001" placeholder="0.001">
+                    </div>
+                    <button class="button" onclick="sendTransaction()">
+                        トランザクション送信
+                    </button>
+                </div>
+
+                <!-- メッセージ署名 -->
+                <div class="card">
+                    <h3>✍️ メッセージ署名</h3>
+                    <div class="form-group">
+                        <label for="message">メッセージ:</label>
+                        <input type="text" id="message" placeholder="署名するメッセージ">
+                    </div>
+                    <button class="button" onclick="signMessage()">
+                        メッセージ署名
+                    </button>
+                </div>
+            </div>
+
+            <!-- ログ -->
+            <div class="card">
+                <h3>📝 ログ</h3>
+                <div id="log" class="log"></div>
+                <button class="button" onclick="clearLog()">ログをクリア</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class ProductionMetaMaskClient {
+            constructor() {
+                this.serverUrl = '';
+                this.clientId = '';
+                this.websocket = null;
+                this.web3 = null;
+                this.accounts = [];
+                this.connected = false;
+                this.serverConnected = false;
+            }
+
+            init() {
+                this.generateClientId();
+                this.setupEventListeners();
+                this.log('クライアントが初期化されました');
+            }
+
+            generateClientId() {
+                this.clientId = 'client_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                document.getElementById('clientId').value = this.clientId;
+            }
+
+            setupEventListeners() {
+                // MetaMaskのイベントリスナー
+                if (window.ethereum) {
+                    window.ethereum.on('accountsChanged', (accounts) => {
+                        this.log(`アカウントが変更されました: ${accounts.length}個`);
+                        this.accounts = accounts;
+                        this.updateAccountInfo();
+                    });
+
+                    window.ethereum.on('chainChanged', (chainId) => {
+                        this.log(`ネットワークが変更されました: ${chainId}`);
+                        this.updateNetworkInfo();
+                    });
+                }
+            }
+
+            async connectToServer() {
+                this.serverUrl = document.getElementById('serverUrl').value;
+                this.clientId = document.getElementById('clientId').value;
+
+                if (!this.serverUrl) {
+                    this.log('エラー: サーバーURLを入力してください', 'error');
+                    return;
+                }
+
+                try {
+                    this.log(`サーバーに接続中: ${this.serverUrl}`);
+                    
+                    // サーバー状態を確認
+                    const response = await fetch(`${this.serverUrl}/api/status`);
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        this.serverConnected = true;
+                        this.updateConnectionStatus('connected', 'サーバーに接続しました');
+                        this.log(`サーバー接続成功: ${data.server} v${data.version}`);
+                        
+                        // WebSocket接続を開始
+                        this.connectWebSocket();
+                    } else {
+                        throw new Error(data.error || 'サーバー接続に失敗しました');
+                    }
+                } catch (error) {
+                    this.log(`サーバー接続エラー: ${error.message}`, 'error');
+                    this.updateConnectionStatus('disconnected', 'サーバー接続に失敗しました');
+                }
+            }
+
+            connectWebSocket() {
+                const wsUrl = this.serverUrl.replace('http', 'ws') + '/ws';
+                this.log(`WebSocket接続中: ${wsUrl}`);
+                
+                this.websocket = new WebSocket(wsUrl);
+                
+                this.websocket.onopen = () => {
+                    this.log('WebSocket接続が確立されました');
+                };
+                
+                this.websocket.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    this.handleWebSocketMessage(data);
+                };
+                
+                this.websocket.onclose = () => {
+                    this.log('WebSocket接続が切断されました');
+                    this.serverConnected = false;
+                    this.updateConnectionStatus('disconnected', 'サーバー接続が切断されました');
+                };
+                
+                this.websocket.onerror = (error) => {
+                    this.log(`WebSocketエラー: ${error}`, 'error');
+                };
+            }
+
+            handleWebSocketMessage(data) {
+                this.log(`WebSocketメッセージ受信: ${data.type}`);
+                
+                switch (data.type) {
+                    case 'metamask_connection':
+                        this.log(`MetaMask接続要求: ${data.client_id}`);
+                        break;
+                    case 'metamask_data_updated':
+                        this.log(`MetaMaskデータ更新: ${data.client_id}`);
+                        break;
+                    case 'transaction_created':
+                        this.log(`トランザクション作成: ID ${data.transaction.id}`);
+                        break;
+                    case 'transaction_result':
+                        this.log(`トランザクション結果: ${data.status} - ${data.tx_hash}`);
+                        break;
+                    case 'network_switch':
+                        this.log(`ネットワーク切り替え: ${data.network_name}`);
+                        break;
+                }
+            }
+
+            async connectMetaMask() {
+                if (!this.serverConnected) {
+                    this.log('エラー: サーバーに接続してください', 'error');
+                    return;
+                }
+
+                if (!window.ethereum) {
+                    this.log('エラー: MetaMaskがインストールされていません', 'error');
+                    return;
+                }
+
+                try {
+                    this.log('MetaMaskに接続中...');
+                    
+                    // アカウントにアクセス
+                    this.accounts = await window.ethereum.request({ 
+                        method: 'eth_requestAccounts' 
+                    });
+                    
+                    // Web3インスタンスを作成
+                    this.web3 = new Web3(window.ethereum);
+                    
+                    this.connected = true;
+                    this.updateMetaMaskStatus('connected', 'MetaMaskに接続しました');
+                    this.updateAccountInfo();
+                    this.updateNetworkInfo();
+                    
+                    // サーバーにMetaMaskデータを送信
+                    await this.sendMetaMaskDataToServer();
+                    
+                    this.log(`MetaMask接続成功: ${this.accounts.length}個のアカウント`);
+                    
+                } catch (error) {
+                    this.log(`MetaMask接続エラー: ${error.message}`, 'error');
+                    this.updateMetaMaskStatus('disconnected', 'MetaMask接続に失敗しました');
+                }
+            }
+
+            async sendMetaMaskDataToServer() {
+                if (!this.websocket || this.websocket.readyState !== WebSocket.OPEN) {
+                    this.log('WebSocketが接続されていません');
+                    return;
+                }
+
+                try {
+                    const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+                    const networkInfo = await this.getNetworkInfo(chainId);
+                    
+                    const data = {
+                        type: 'metamask_data',
+                        client_id: this.clientId,
+                        accounts: this.accounts,
+                        network: networkInfo
+                    };
+                    
+                    this.websocket.send(JSON.stringify(data));
+                    this.log('MetaMaskデータをサーバーに送信しました');
+                    
+                } catch (error) {
+                    this.log(`サーバーへのデータ送信エラー: ${error.message}`, 'error');
+                }
+            }
+
+            async getNetworkInfo(chainId) {
+                const networkNames = {
+                    '0x1': 'Ethereum Mainnet',
+                    '0x4268': 'Holesky Testnet',
+                    '0xaa36a7': 'Sepolia Testnet'
+                };
+                
+                return {
+                    chainId: chainId,
+                    name: networkNames[chainId] || `Unknown Network (${chainId})`
+                };
+            }
+
+            async updateAccountInfo() {
+                if (!this.connected || this.accounts.length === 0) {
+                    document.getElementById('accountAddress').textContent = '-';
+                    document.getElementById('accountBalance').textContent = '-';
+                    return;
+                }
+
+                const address = this.accounts[0];
+                document.getElementById('accountAddress').textContent = address;
+                
+                try {
+                    const balance = await this.web3.eth.getBalance(address);
+                    const balanceInEth = this.web3.utils.fromWei(balance, 'ether');
+                    document.getElementById('accountBalance').textContent = 
+                        parseFloat(balanceInEth).toFixed(6) + ' ETH';
+                } catch (error) {
+                    document.getElementById('accountBalance').textContent = '取得エラー';
+                    this.log(`残高取得エラー: ${error.message}`, 'error');
+                }
+            }
+
+            async updateNetworkInfo() {
+                if (!this.connected) {
+                    document.getElementById('networkName').textContent = '-';
+                    return;
+                }
+
+                try {
+                    const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+                    const networkInfo = await this.getNetworkInfo(chainId);
+                    document.getElementById('networkName').textContent = networkInfo.name;
+                } catch (error) {
+                    document.getElementById('networkName').textContent = '取得エラー';
+                    this.log(`ネットワーク情報取得エラー: ${error.message}`, 'error');
+                }
+            }
+
+            async refreshAccountInfo() {
+                if (!this.connected) {
+                    this.log('MetaMaskに接続してください', 'error');
+                    return;
+                }
+
+                this.log('アカウント情報を更新中...');
+                await this.updateAccountInfo();
+                await this.updateNetworkInfo();
+                this.log('アカウント情報を更新しました');
+            }
+
+            async sendTransaction() {
+                if (!this.connected) {
+                    this.log('MetaMaskに接続してください', 'error');
+                    return;
+                }
+
+                const toAddress = document.getElementById('toAddress').value;
+                const amount = document.getElementById('amount').value;
+
+                if (!toAddress || !amount) {
+                    this.log('エラー: 送金先アドレスと送金額を入力してください', 'error');
+                    return;
+                }
+
+                try {
+                    this.log(`トランザクション送信中: ${amount} ETH → ${toAddress}`);
+                    
+                    const response = await fetch(`${this.serverUrl}/api/send_transaction`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            client_id: this.clientId,
+                            from: this.accounts[0],
+                            to: toAddress,
+                            value: amount,
+                            gas_limit: '21000'
+                        })
+                    });
+
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        this.log(`トランザクション作成成功: ID ${data.transaction_id}`);
+                        
+                        // 実際のトランザクションを送信
+                        const tx = await this.web3.eth.sendTransaction({
+                            from: this.accounts[0],
+                            to: toAddress,
+                            value: this.web3.utils.toWei(amount, 'ether'),
+                            gas: 21000
+                        });
+                        
+                        this.log(`トランザクション完了: ${tx.transactionHash}`);
+                        
+                        // サーバーに結果を送信
+                        if (this.websocket) {
+                            this.websocket.send(JSON.stringify({
+                                type: 'transaction_result',
+                                transaction_id: data.transaction_id,
+                                status: 'success',
+                                tx_hash: tx.transactionHash
+                            }));
+                        }
+                        
+                    } else {
+                        throw new Error(data.error || 'トランザクション作成に失敗しました');
+                    }
+                    
+                } catch (error) {
+                    this.log(`トランザクションエラー: ${error.message}`, 'error');
+                }
+            }
+
+            async signMessage() {
+                if (!this.connected) {
+                    this.log('MetaMaskに接続してください', 'error');
+                    return;
+                }
+
+                const message = document.getElementById('message').value;
+                if (!message) {
+                    this.log('エラー: メッセージを入力してください', 'error');
+                    return;
+                }
+
+                try {
+                    this.log(`メッセージ署名中: ${message}`);
+                    
+                    const response = await fetch(`${this.serverUrl}/api/sign_message`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            client_id: this.clientId,
+                            message: message
+                        })
+                    });
+
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        this.log(`メッセージ署名要求成功: ${data.message_text}`);
+                        
+                        // 実際のメッセージ署名
+                        const signature = await this.web3.eth.accounts.sign(message, this.accounts[0]);
+                        
+                        this.log(`メッセージ署名完了: ${signature.signature}`);
+                        
+                    } else {
+                        throw new Error(data.error || 'メッセージ署名に失敗しました');
+                    }
+                    
+                } catch (error) {
+                    this.log(`メッセージ署名エラー: ${error.message}`, 'error');
+                }
+            }
+
+            disconnectMetaMask() {
+                this.connected = false;
+                this.accounts = [];
+                this.web3 = null;
+                this.updateMetaMaskStatus('disconnected', 'MetaMaskから切断しました');
+                this.updateAccountInfo();
+                this.updateNetworkInfo();
+                this.log('MetaMaskから切断しました');
+            }
+
+            updateConnectionStatus(status, message) {
+                const element = document.getElementById('connectionStatus');
+                element.className = `status ${status}`;
+                element.textContent = message;
+            }
+
+            updateMetaMaskStatus(status, message) {
+                const element = document.getElementById('metamaskStatus');
+                element.className = `status ${status}`;
+                element.textContent = message;
+                
+                document.getElementById('connectBtn').disabled = status === 'connected';
+                document.getElementById('disconnectBtn').disabled = status === 'disconnected';
+            }
+
+            log(message, type = 'info') {
+                const logElement = document.getElementById('log');
+                const timestamp = new Date().toLocaleTimeString();
+                const prefix = type === 'error' ? '❌' : type === 'success' ? '✅' : 'ℹ️';
+                logElement.textContent += `[${timestamp}] ${prefix} ${message}\n`;
+                logElement.scrollTop = logElement.scrollHeight;
+            }
+
+            clearLog() {
+                document.getElementById('log').textContent = '';
+            }
+        }
+
+        // グローバル関数
+        const client = new ProductionMetaMaskClient();
+
+        function connectToServer() {
+            client.connectToServer();
+        }
+
+        function connectMetaMask() {
+            client.connectMetaMask();
+        }
+
+        function disconnectMetaMask() {
+            client.disconnectMetaMask();
+        }
+
+        function refreshAccountInfo() {
+            client.refreshAccountInfo();
+        }
+
+        function sendTransaction() {
+            client.sendTransaction();
+        }
+
+        function signMessage() {
+            client.signMessage();
+        }
+
+        function clearLog() {
+            client.clearLog();
+        }
+
+        // 初期化
+        window.addEventListener('load', () => {
+            client.init();
+        });
+    </script>
+</body>
+</html>
